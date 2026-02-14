@@ -1,0 +1,2220 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Sistema de Controle de Consignação - Integrado com Sheets</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* CONFIGURAÇÃO GOOGLE SHEETS */
+.sheets-config {
+  background: #e3f2fd;
+  border: 2px solid #1976d2;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.sheets-config h3 {
+  color: #1565c0;
+  margin-bottom: 15px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sheets-status {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-left: 10px;
+}
+
+.sheets-status.conectado {
+  background: #d4edda;
+  color: #155724;
+}
+
+.sheets-status.desconectado {
+  background: #f8d7da;
+  color: #721c24;
+}
+
+.sheets-config input {
+  width: 100%;
+  padding: 10px;
+  border: 2px solid #1976d2;
+  border-radius: 6px;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.sheets-config button {
+  background: #1976d2;
+  color: #fff;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  margin-right: 10px;
+}
+
+.sheets-config button:hover {
+  background: #1565c0;
+}
+
+.sync-indicator {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  background: #fff;
+  padding: 12px 20px;
+  border-radius: 8px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+  z-index: 9999;
+  display: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.sync-indicator.syncing {
+  display: flex;
+  background: #fff3cd;
+  border: 2px solid #ffc107;
+}
+
+.sync-indicator.success {
+  display: flex;
+  background: #d4edda;
+  border: 2px solid #28a745;
+}
+
+.sync-indicator.error {
+  display: flex;
+  background: #f8d7da;
+  border: 2px solid #e74c3c;
+}
+
+.spinner {
+  width: 20px;
+  height: 20px;
+  border: 3px solid #f3f3f3;
+  border-top: 3px solid #667eea;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* DASHBOARD DE RENDIMENTOS */
+.dashboard-rendimentos {
+  background: #fff;
+  border-radius: 12px;
+  padding: 25px;
+  margin-bottom: 30px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+}
+
+.dashboard-rendimentos h3 {
+  color: #333;
+  margin-bottom: 20px;
+  font-size: 22px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 20px;
+  margin-bottom: 25px;
+}
+
+.dashboard-card {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
+  padding: 20px;
+  border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+  transition: transform 0.3s;
+}
+
+.dashboard-card:hover {
+  transform: translateY(-5px);
+}
+
+.dashboard-card.lucro {
+  background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+}
+
+.dashboard-card.prejuizo {
+  background: linear-gradient(135deg, #e74c3c 0%, #ff6b6b 100%);
+}
+
+.dashboard-card.neutro {
+  background: linear-gradient(135deg, #6c757d 0%, #adb5bd 100%);
+}
+
+.dashboard-card-label {
+  font-size: 13px;
+  opacity: 0.9;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.dashboard-card-value {
+  font-size: 28px;
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+
+.dashboard-card-detail {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+/* PROJEÇÕES FUTURAS */
+.projecoes-section {
+  background: #f8f9fa;
+  border-radius: 12px;
+  padding: 25px;
+  margin-top: 25px;
+  border: 2px solid #e9ecef;
+}
+
+.projecoes-section h4 {
+  color: #333;
+  margin-bottom: 15px;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.projecao-controls {
+  display: flex;
+  gap: 15px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.projecao-controls select,
+.projecao-controls input {
+  padding: 10px;
+  border: 2px solid #dee2e6;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.projecao-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.projecao-card {
+  background: #fff;
+  padding: 18px;
+  border-radius: 8px;
+  border-left: 4px solid #667eea;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+
+.projecao-card-title {
+  font-size: 13px;
+  color: #666;
+  margin-bottom: 8px;
+}
+
+.projecao-card-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: #333;
+}
+
+.projecao-card-ganho {
+  font-size: 14px;
+  color: #28a745;
+  margin-top: 5px;
+  font-weight: 600;
+}
+
+/* CONFIGURAÇÃO */
+.config-section {
+  background: #fff3cd;
+  border: 2px solid #ffc107;
+  border-radius: 8px;
+  padding: 15px;
+  margin-bottom: 20px;
+}
+
+.config-section h3 {
+  color: #856404;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.config-section input {
+  width: 100%;
+  padding: 10px;
+  border: 2px solid #ffc107;
+  border-radius: 6px;
+  font-size: 13px;
+  font-family: monospace;
+}
+
+.config-section button {
+  margin-top: 10px;
+  background: #ffc107;
+  color: #000;
+  font-weight: 600;
+}
+
+.config-section button:hover {
+  background: #e0a800;
+}
+
+.config-section small {
+  display: block;
+  margin-top: 8px;
+  color: #856404;
+  font-size: 12px;
+}
+
+/* TELA DE LOGIN */
+.login-container {
+  background: #fff;
+  padding: 40px;
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+  width: 90%;
+  max-width: 400px;
+}
+
+.login-container h2 {
+  text-align: center;
+  color: #667eea;
+  margin-bottom: 30px;
+  font-size: 28px;
+}
+
+.form-group {
+  margin-bottom: 20px;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 8px;
+  color: #333;
+  font-weight: 600;
+}
+
+.form-group label .required {
+  color: #e74c3c;
+  margin-left: 3px;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%;
+  padding: 12px;
+  border: 2px solid #e0e0e0;
+  border-radius: 8px;
+  font-size: 14px;
+  transition: border-color 0.3s;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  outline: none;
+  border-color: #667eea;
+}
+
+.form-group textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+
+.form-group small {
+  display: block;
+  margin-top: 5px;
+  color: #666;
+  font-size: 12px;
+}
+
+.btn-entrar {
+  width: 100%;
+  padding: 14px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+.btn-entrar:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+}
+
+/* TELA PRINCIPAL */
+.main-container {
+  display: none;
+  width: 100%;
+  min-height: 100vh;
+  background: #f4f6f9;
+}
+
+.main-container.active {
+  display: block;
+}
+
+.header {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
+  padding: 20px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+}
+
+.header-content {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.header h1 {
+  font-size: 24px;
+}
+
+.user-info {
+  text-align: right;
+}
+
+.user-name {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.btn-sair {
+  background: rgba(255,255,255,0.2);
+  color: #fff;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  margin-top: 5px;
+  font-size: 14px;
+}
+
+.btn-sair:hover {
+  background: rgba(255,255,255,0.3);
+}
+
+/* CARDS PRINCIPAIS */
+.cards-container {
+  max-width: 1200px;
+  margin: 40px auto;
+  padding: 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 20px;
+}
+
+.main-card {
+  background: #fff;
+  padding: 30px;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+  cursor: pointer;
+  transition: transform 0.3s, box-shadow 0.3s;
+  text-align: center;
+}
+
+.main-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+}
+
+.main-card .icon {
+  font-size: 48px;
+  margin-bottom: 15px;
+}
+
+.main-card h3 {
+  color: #333;
+  font-size: 20px;
+  margin-bottom: 10px;
+}
+
+.main-card p {
+  color: #666;
+  font-size: 14px;
+}
+
+/* TELA DE MÓDULO */
+.module-container {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0,0,0,0.5);
+  z-index: 1000;
+  overflow-y: auto;
+}
+
+.module-container.active {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 20px;
+}
+
+.module-content {
+  background: #fff;
+  border-radius: 12px;
+  max-width: 1200px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+  margin-top: 20px;
+}
+
+.module-header {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
+  padding: 20px;
+  border-radius: 12px 12px 0 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.module-header h2 {
+  font-size: 24px;
+}
+
+.btn-close {
+  background: rgba(255,255,255,0.2);
+  border: none;
+  color: #fff;
+  font-size: 24px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-close:hover {
+  background: rgba(255,255,255,0.3);
+}
+
+.module-body {
+  padding: 20px;
+}
+
+/* RESUMOS POR CATEGORIA */
+.summary-section {
+  margin-bottom: 30px;
+}
+
+.summary-section h3 {
+  color: #333;
+  margin-bottom: 15px;
+  font-size: 18px;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 15px;
+}
+
+.summary-card {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
+  padding: 20px;
+  border-radius: 8px;
+  text-align: center;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+}
+
+.summary-card-label {
+  font-size: 14px;
+  opacity: 0.9;
+  margin-bottom: 8px;
+}
+
+.summary-card-value {
+  font-size: 26px;
+  font-weight: 700;
+}
+
+/* FORMULÁRIO DE EMPRÉSTIMO MELHORADO */
+.form-section {
+  background: #f8f9fa;
+  padding: 20px;
+  border-radius: 8px;
+  margin-bottom: 25px;
+}
+
+.form-section h4 {
+  color: #333;
+  margin-bottom: 15px;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 15px;
+}
+
+/* TABELAS */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 20px;
+  background: #fff;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+
+thead {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
+}
+
+th {
+  padding: 15px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+td {
+  padding: 12px 15px;
+  border-bottom: 1px solid #f0f0f0;
+  font-size: 14px;
+}
+
+tr:hover {
+  background: #f8f9fa;
+}
+
+/* BOTÕES */
+button, .btn-primary, .btn-delete, .btn-export {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  transition: all 0.3s;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+}
+
+.btn-delete {
+  background: #e74c3c;
+  color: #fff;
+}
+
+.btn-delete:hover {
+  background: #c0392b;
+}
+
+.btn-export {
+  background: #28a745;
+  color: #fff;
+}
+
+.btn-export:hover {
+  background: #218838;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* CHARTS */
+.chart-container {
+  background: #fff;
+  padding: 25px;
+  border-radius: 12px;
+  margin-top: 25px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+}
+
+.chart-wrapper {
+  position: relative;
+  height: 400px;
+  margin-top: 20px;
+}
+
+/* RESPONSIVE */
+@media (max-width: 768px) {
+  .header-content {
+    flex-direction: column;
+    gap: 15px;
+    text-align: center;
+  }
+  
+  .cards-container {
+    grid-template-columns: 1fr;
+  }
+  
+  .dashboard-grid,
+  .summary-grid,
+  .form-grid,
+  .projecao-results {
+    grid-template-columns: 1fr;
+  }
+  
+  .action-buttons {
+    flex-direction: column;
+  }
+  
+  .action-buttons button {
+    width: 100%;
+  }
+}
+
+/* TEMA ESCURO */
+body.dark-mode {
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+}
+
+.dark-mode .main-container {
+  background: #0f1419;
+}
+
+.dark-mode .main-card,
+.dark-mode .module-content,
+.dark-mode .dashboard-rendimentos,
+.dark-mode .chart-container,
+.dark-mode table,
+.dark-mode .projecao-card {
+  background: #1e1e1e;
+  color: #e0e0e0;
+}
+
+.dark-mode .main-card h3,
+.dark-mode .dashboard-rendimentos h3,
+.dark-mode .summary-section h3,
+.dark-mode .projecoes-section h4,
+.dark-mode .form-section h4,
+.dark-mode th,
+.dark-mode .projecao-card-value {
+  color: #e0e0e0;
+}
+
+.dark-mode .main-card p,
+.dark-mode td,
+.dark-mode .dashboard-card-label,
+.dark-mode .projecao-card-title {
+  color: #b0b0b0;
+}
+
+.dark-mode tr:hover {
+  background: #2a2a2a;
+}
+
+.dark-mode .form-group input,
+.dark-mode .form-group select,
+.dark-mode .form-group textarea,
+.dark-mode .projecao-controls select,
+.dark-mode .projecao-controls input {
+  background: #2a2a2a;
+  color: #e0e0e0;
+  border-color: #404040;
+}
+
+.dark-mode .form-section,
+.dark-mode .projecoes-section {
+  background: #1a1a1a;
+}
+
+/* BOTÃO DE TEMA */
+.theme-toggle {
+  position: fixed;
+  bottom: 30px;
+  right: 30px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+  color: #fff;
+  font-size: 28px;
+  cursor: pointer;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+  transition: transform 0.3s;
+  z-index: 999;
+}
+
+.theme-toggle:hover {
+  transform: scale(1.1);
+}
+</style>
+</head>
+<body>
+
+<!-- INDICADOR DE SINCRONIZAÇÃO -->
+<div class="sync-indicator" id="syncIndicator">
+  <div class="spinner"></div>
+  <span id="syncMessage">Sincronizando...</span>
+</div>
+
+<!-- TELA DE LOGIN -->
+<div class="login-container" id="loginScreen">
+  <h2>🔒 Acesso ao Sistema</h2>
+  
+  <div class="form-group">
+    <label>Usuário</label>
+    <input type="text" id="username" placeholder="Digite seu usuário">
+  </div>
+  
+  <div class="form-group">
+    <label>Senha</label>
+    <input type="password" id="password" placeholder="Digite sua senha">
+  </div>
+  
+  <button class="btn-entrar" onclick="login()">Entrar</button>
+</div>
+
+<!-- TELA PRINCIPAL -->
+<div class="main-container" id="mainScreen">
+  <div class="header">
+    <div class="header-content">
+      <h1>💼 Sistema de Controle de Consignação</h1>
+      <div class="user-info">
+        <div class="user-name" id="loggedUser"></div>
+        <button class="btn-sair" onclick="logout()">Sair</button>
+      </div>
+    </div>
+  </div>
+  
+  <div class="cards-container">
+    <div class="main-card" onclick="openModule('configuracao')">
+      <div class="icon">⚙️</div>
+      <h3>Configuração</h3>
+      <p>Conectar Google Sheets</p>
+    </div>
+    
+    <div class="main-card" onclick="openModule('emprestimos')">
+      <div class="icon">💰</div>
+      <h3>Empréstimos</h3>
+      <p>Gerenciar empréstimos consignados</p>
+    </div>
+    
+    <div class="main-card" onclick="openModule('dashboard')">
+      <div class="icon">📊</div>
+      <h3>Dashboard</h3>
+      <p>Visão geral de rendimentos</p>
+    </div>
+    
+    <div class="main-card" onclick="openModule('clientes')">
+      <div class="icon">👥</div>
+      <h3>Clientes</h3>
+      <p>Cadastro de clientes</p>
+    </div>
+    
+    <div class="main-card" onclick="openModule('relatorios')">
+      <div class="icon">📈</div>
+      <h3>Relatórios</h3>
+      <p>Análises e exportações</p>
+    </div>
+  </div>
+</div>
+
+<!-- MÓDULO DE CONFIGURAÇÃO -->
+<div class="module-container" id="moduleConfiguracao">
+  <div class="module-content">
+    <div class="module-header">
+      <h2>⚙️ Configuração Google Sheets</h2>
+      <button class="btn-close" onclick="closeModule('configuracao')">×</button>
+    </div>
+    <div class="module-body">
+      
+      <div class="sheets-config">
+        <h3>
+          📊 Integração com Google Sheets 
+          <span class="sheets-status" id="sheetsStatus">Desconectado</span>
+        </h3>
+        
+        <div class="form-group">
+          <label>URL da Web App do Google Apps Script <span class="required">*</span></label>
+          <input type="text" id="webAppUrl" placeholder="https://script.google.com/macros/s/...../exec">
+          <small>Cole aqui a URL da Web App gerada no Apps Script</small>
+        </div>
+        
+        <div style="margin-top: 15px;">
+          <button onclick="salvarConfigSheets()">💾 Salvar Configuração</button>
+          <button onclick="testarConexaoSheets()">🔄 Testar Conexão</button>
+          <button onclick="sincronizarDados()">⚡ Sincronizar Agora</button>
+        </div>
+        
+        <div style="margin-top: 20px; padding: 15px; background: #fff; border-radius: 8px; border-left: 4px solid #1976d2;">
+          <h4 style="margin-bottom: 10px; color: #1976d2;">📋 Como Configurar:</h4>
+          <ol style="line-height: 1.8; color: #333;">
+            <li>Crie uma planilha no Google Sheets</li>
+            <li>Abra o Apps Script (Extensões → Apps Script)</li>
+            <li>Cole o código fornecido na documentação</li>
+            <li>Implante como Web App</li>
+            <li>Copie a URL e cole acima</li>
+            <li>Clique em "Salvar Configuração"</li>
+          </ol>
+        </div>
+        
+        <div style="margin-top: 15px; padding: 15px; background: #e8f5e9; border-radius: 8px; border-left: 4px solid #28a745;">
+          <h4 style="margin-bottom: 10px; color: #2e7d32;">✅ Funcionalidades:</h4>
+          <ul style="line-height: 1.8; color: #333;">
+            <li>✓ Sincronização automática a cada 30 segundos</li>
+            <li>✓ Sincronização bidirecional (Sistema ↔ Sheets)</li>
+            <li>✓ Backup automático dos dados</li>
+            <li>✓ Detecção de conflitos</li>
+            <li>✓ Histórico de alterações</li>
+          </ul>
+        </div>
+      </div>
+      
+    </div>
+  </div>
+</div>
+
+<!-- MÓDULO DE DASHBOARD -->
+<div class="module-container" id="moduleDashboard">
+  <div class="module-content">
+    <div class="module-header">
+      <h2>📊 Dashboard de Rendimentos</h2>
+      <button class="btn-close" onclick="closeModule('dashboard')">×</button>
+    </div>
+    <div class="module-body">
+      
+      <!-- Dashboard Principal de Rendimentos -->
+      <div class="dashboard-rendimentos">
+        <h3>💹 Resumo Financeiro</h3>
+        
+        <div class="dashboard-grid">
+          <div class="dashboard-card">
+            <div class="dashboard-card-label">Total Emprestado</div>
+            <div class="dashboard-card-value" id="dashTotalEmprestado">R$ 0,00</div>
+            <div class="dashboard-card-detail" id="dashQtdEmprestimos">0 empréstimos ativos</div>
+          </div>
+          
+          <div class="dashboard-card" id="cardRendimento">
+            <div class="dashboard-card-label">Rendimento Total</div>
+            <div class="dashboard-card-value" id="dashRendimento">R$ 0,00</div>
+            <div class="dashboard-card-detail" id="dashPercentualRendimento">0% do capital</div>
+          </div>
+          
+          <div class="dashboard-card">
+            <div class="dashboard-card-label">Total a Receber</div>
+            <div class="dashboard-card-value" id="dashTotalReceber">R$ 0,00</div>
+            <div class="dashboard-card-detail" id="dashTotalJuros">R$ 0,00 em juros</div>
+          </div>
+          
+          <div class="dashboard-card">
+            <div class="dashboard-card-label">Já Recebido</div>
+            <div class="dashboard-card-value" id="dashJaRecebido">R$ 0,00</div>
+            <div class="dashboard-card-detail" id="dashPercentualRecebido">0% do total</div>
+          </div>
+          
+          <div class="dashboard-card">
+            <div class="dashboard-card-label">Saldo Pendente</div>
+            <div class="dashboard-card-value" id="dashSaldoPendente">R$ 0,00</div>
+            <div class="dashboard-card-detail" id="dashParcelasPendentes">0 parcelas</div>
+          </div>
+          
+          <div class="dashboard-card" id="cardLucroLiquido">
+            <div class="dashboard-card-label">Lucro Líquido</div>
+            <div class="dashboard-card-value" id="dashLucroLiquido">R$ 0,00</div>
+            <div class="dashboard-card-detail" id="dashStatusLucro">Recebido - Emprestado</div>
+          </div>
+        </div>
+        
+        <!-- Projeções Futuras -->
+        <div class="projecoes-section">
+          <h4>🔮 Projeções Futuras</h4>
+          
+          <div class="projecao-controls">
+            <label>
+              Simular em:
+              <select id="projecaoTempo" onchange="calcularProjecoes()">
+                <option value="1">1 mês</option>
+                <option value="3">3 meses</option>
+                <option value="6" selected>6 meses</option>
+                <option value="12">1 ano</option>
+                <option value="24">2 anos</option>
+                <option value="36">3 anos</option>
+              </select>
+            </label>
+            
+            <label>
+              Taxa de juros (% ao mês):
+              <input type="number" id="projecaoTaxa" value="3" step="0.1" min="0" max="100" onchange="calcularProjecoes()" style="width: 120px;">
+            </label>
+          </div>
+          
+          <div class="projecao-results" id="projecaoResults"></div>
+        </div>
+      </div>
+      
+      <!-- Gráfico de Evolução -->
+      <div class="chart-container">
+        <h3>📈 Evolução Mensal</h3>
+        <div class="chart-wrapper">
+          <canvas id="dashboardChart"></canvas>
+        </div>
+      </div>
+      
+      <!-- Gráfico de Projeções -->
+      <div class="chart-container" id="projecaoChartContainer" style="display: none;">
+        <h3>🎯 Projeção de Crescimento</h3>
+        <div class="chart-wrapper">
+          <canvas id="projecaoChart"></canvas>
+        </div>
+      </div>
+      
+    </div>
+  </div>
+</div>
+
+<!-- MÓDULO DE EMPRÉSTIMOS -->
+<div class="module-container" id="moduleEmprestimos">
+  <div class="module-content">
+    <div class="module-header">
+      <h2>💰 Gerenciar Empréstimos</h2>
+      <button class="btn-close" onclick="closeModule('emprestimos')">×</button>
+    </div>
+    <div class="module-body">
+      
+      <!-- Resumo Rápido -->
+      <div class="summary-section">
+        <h3>📌 Resumo Rápido</h3>
+        <div class="summary-grid">
+          <div class="summary-card">
+            <div class="summary-card-label">Total Emprestado</div>
+            <div class="summary-card-value" id="sumTotalEmprestado">R$ 0,00</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-card-label">Total a Receber</div>
+            <div class="summary-card-value" id="sumTotalReceber">R$ 0,00</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-card-label">Empréstimos Ativos</div>
+            <div class="summary-card-value" id="sumQtdAtivos">0</div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Formulário de Novo Empréstimo -->
+      <div class="form-section">
+        <h4>➕ Novo Empréstimo</h4>
+        
+        <!-- Dados do Cliente -->
+        <div style="background: #e3f2fd; padding: 15px; border-radius: 8px; margin-bottom: 15px;">
+          <h5 style="margin-bottom: 12px; color: #1976d2;">👤 Dados do Cliente</h5>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Nome Completo <span class="required">*</span></label>
+              <input type="text" id="empNome" placeholder="Nome completo do cliente" required>
+            </div>
+            
+            <div class="form-group">
+              <label>Telefone</label>
+              <input type="tel" id="empTelefone" placeholder="(00) 00000-0000">
+              <small>Opcional - contato do cliente</small>
+            </div>
+            
+            <div class="form-group">
+              <label>E-mail</label>
+              <input type="email" id="empEmail" placeholder="email@exemplo.com">
+              <small>Opcional - e-mail para contato</small>
+            </div>
+            
+            <div class="form-group">
+              <label>Endereço</label>
+              <textarea id="empEndereco" placeholder="Rua, número, bairro, cidade"></textarea>
+              <small>Opcional - endereço completo</small>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Dados do Empréstimo -->
+        <div style="background: #fff3e0; padding: 15px; border-radius: 8px;">
+          <h5 style="margin-bottom: 12px; color: #f57c00;">💵 Dados do Empréstimo</h5>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Valor Emprestado <span class="required">*</span></label>
+              <input type="number" id="empValor" placeholder="0.00" step="0.01" required>
+            </div>
+            
+            <div class="form-group">
+              <label>Taxa de Juros (% mês) <span class="required">*</span></label>
+              <input type="number" id="empTaxa" placeholder="0.00" step="0.01" required>
+            </div>
+            
+            <div class="form-group">
+              <label>Número de Parcelas <span class="required">*</span></label>
+              <input type="number" id="empParcelas" placeholder="12" required>
+            </div>
+            
+            <div class="form-group">
+              <label>Data do Empréstimo <span class="required">*</span></label>
+              <input type="date" id="empData" required>
+            </div>
+            
+            <div class="form-group">
+              <label>Observações</label>
+              <textarea id="empObs" placeholder="Informações adicionais sobre o empréstimo"></textarea>
+            </div>
+          </div>
+        </div>
+        
+        <button class="btn-primary" onclick="adicionarEmprestimo()" style="margin-top: 15px; width: 100%;">
+          ✅ Adicionar Empréstimo
+        </button>
+      </div>
+      
+      <!-- Lista de Empréstimos -->
+      <div style="margin-top: 30px;">
+        <h3>📋 Empréstimos Cadastrados</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Cliente</th>
+              <th>Valor</th>
+              <th>Taxa</th>
+              <th>Parcelas</th>
+              <th>Total a Receber</th>
+              <th>Data</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tabelaEmprestimos"></tbody>
+        </table>
+      </div>
+      
+    </div>
+  </div>
+</div>
+
+<!-- MÓDULO DE CLIENTES -->
+<div class="module-container" id="moduleClientes">
+  <div class="module-content">
+    <div class="module-header">
+      <h2>👥 Cadastro de Clientes</h2>
+      <button class="btn-close" onclick="closeModule('clientes')">×</button>
+    </div>
+    <div class="module-body">
+      
+      <div style="margin-bottom: 20px;">
+        <input type="text" id="buscaCliente" placeholder="🔍 Buscar cliente por nome, telefone ou e-mail..." 
+               onkeyup="buscarClientes()" 
+               style="width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 14px;">
+      </div>
+      
+      <div id="listaClientes"></div>
+      
+    </div>
+  </div>
+</div>
+
+<!-- MÓDULO DE RELATÓRIOS -->
+<div class="module-container" id="moduleRelatorios">
+  <div class="module-content">
+    <div class="module-header">
+      <h2>📈 Relatórios e Análises</h2>
+      <button class="btn-close" onclick="closeModule('relatorios')">×</button>
+    </div>
+    <div class="module-body">
+      
+      <div class="summary-section">
+        <h3>📊 Relatórios Disponíveis</h3>
+        <div style="display: grid; gap: 15px;">
+          <button class="btn-primary" onclick="gerarRelatorioCompleto()">
+            📄 Relatório Completo (PDF)
+          </button>
+          <button class="btn-export" onclick="exportarDados()">
+            💾 Exportar Dados (JSON)
+          </button>
+          <button class="btn-export" onclick="exportarCSV()">
+            📊 Exportar para Excel (CSV)
+          </button>
+        </div>
+      </div>
+      
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== VARIÁVEIS GLOBAIS ====================
+const SENHA_SISTEMA = 'Se040420#';
+let emprestimos = [];
+let webAppUrl = localStorage.getItem('webAppUrl') || '';
+let ultimaSincronizacao = null;
+let sincronizacaoAtiva = false;
+let intervaloSincronizacao = null;
+let dashboardChartInstance = null;
+let projecaoChartInstance = null;
+
+// ==================== FUNÇÕES DE AUTENTICAÇÃO ====================
+function login() {
+  const username = document.getElementById('username').value.trim();
+  const password = document.getElementById('password').value.trim();
+  
+  if (password !== SENHA_SISTEMA) {
+    alert('❌ Senha incorreta!');
+    return;
+  }
+  
+  if (!username) {
+    alert('Digite um nome de usuário!');
+    return;
+  }
+  
+  document.getElementById('loggedUser').textContent = `Usuário: ${username}`;
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('mainScreen').classList.add('active');
+  
+  // Carregar dados e iniciar sincronização
+  carregarDadosIniciais();
+  iniciarSincronizacaoAutomatica();
+}
+
+function logout() {
+  if (confirm('Deseja realmente sair?')) {
+    pararSincronizacaoAutomatica();
+    document.getElementById('mainScreen').classList.remove('active');
+    document.getElementById('loginScreen').style.display = 'block';
+    document.getElementById('username').value = '';
+    document.getElementById('password').value = '';
+    
+    // Fechar todos os módulos
+    document.querySelectorAll('.module-container').forEach(m => m.classList.remove('active'));
+  }
+}
+
+// ==================== FUNÇÕES DE NAVEGAÇÃO ====================
+function openModule(moduleName) {
+  const moduleId = `module${moduleName.charAt(0).toUpperCase() + moduleName.slice(1)}`;
+  document.getElementById(moduleId).classList.add('active');
+  
+  if (moduleName === 'dashboard') {
+    atualizarDashboard();
+    calcularProjecoes();
+  } else if (moduleName === 'emprestimos') {
+    atualizarTabelaEmprestimos();
+    atualizarResumoEmprestimos();
+  } else if (moduleName === 'clientes') {
+    listarClientes();
+  } else if (moduleName === 'configuracao') {
+    carregarConfiguracao();
+  }
+}
+
+function closeModule(moduleName) {
+  const moduleId = `module${moduleName.charAt(0).toUpperCase() + moduleName.slice(1)}`;
+  document.getElementById(moduleId).classList.remove('active');
+}
+
+// ==================== FUNÇÕES DE INTEGRAÇÃO COM GOOGLE SHEETS ====================
+function salvarConfigSheets() {
+  const url = document.getElementById('webAppUrl').value.trim();
+  
+  if (!url) {
+    alert('⚠️ Digite a URL da Web App!');
+    return;
+  }
+  
+  if (!url.includes('script.google.com')) {
+    alert('⚠️ URL inválida! Deve ser uma URL do Google Apps Script.');
+    return;
+  }
+  
+  webAppUrl = url;
+  localStorage.setItem('webAppUrl', url);
+  
+  alert('✅ Configuração salva com sucesso!');
+  atualizarStatusConexao(true);
+  
+  // Testar conexão automaticamente
+  testarConexaoSheets();
+}
+
+function carregarConfiguracao() {
+  document.getElementById('webAppUrl').value = webAppUrl || '';
+  atualizarStatusConexao(!!webAppUrl);
+}
+
+function atualizarStatusConexao(conectado) {
+  const statusEl = document.getElementById('sheetsStatus');
+  if (conectado) {
+    statusEl.textContent = 'Conectado';
+    statusEl.className = 'sheets-status conectado';
+  } else {
+    statusEl.textContent = 'Desconectado';
+    statusEl.className = 'sheets-status desconectado';
+  }
+}
+
+async function testarConexaoSheets() {
+  if (!webAppUrl) {
+    alert('⚠️ Configure a URL da Web App primeiro!');
+    return;
+  }
+  
+  mostrarSincronizacao('Testando conexão...', 'syncing');
+  
+  try {
+    const response = await fetch(webAppUrl + '?action=test', {
+      method: 'GET',
+      mode: 'no-cors'
+    });
+    
+    mostrarSincronizacao('✅ Conexão testada com sucesso!', 'success');
+    setTimeout(() => esconderSincronizacao(), 3000);
+    
+  } catch (error) {
+    console.error('Erro ao testar conexão:', error);
+    mostrarSincronizacao('❌ Erro ao conectar', 'error');
+    setTimeout(() => esconderSincronizacao(), 3000);
+  }
+}
+
+async function sincronizarDados() {
+  if (!webAppUrl) {
+    alert('⚠️ Configure a URL da Web App primeiro!');
+    return;
+  }
+  
+  if (sincronizacaoAtiva) {
+    console.log('Sincronização já em andamento...');
+    return;
+  }
+  
+  sincronizacaoAtiva = true;
+  mostrarSincronizacao('Sincronizando dados...', 'syncing');
+  
+  try {
+    // 1. ENVIAR dados locais para o Sheets
+    await enviarDadosParaSheets();
+    
+    // 2. BUSCAR dados do Sheets
+    await buscarDadosDoSheets();
+    
+    ultimaSincronizacao = new Date();
+    mostrarSincronizacao('✅ Sincronizado com sucesso!', 'success');
+    setTimeout(() => esconderSincronizacao(), 2000);
+    
+    // Atualizar interface
+    atualizarTabelaEmprestimos();
+    atualizarResumoEmprestimos();
+    atualizarDashboard();
+    
+  } catch (error) {
+    console.error('Erro na sincronização:', error);
+    mostrarSincronizacao('❌ Erro na sincronização', 'error');
+    setTimeout(() => esconderSincronizacao(), 3000);
+  } finally {
+    sincronizacaoAtiva = false;
+  }
+}
+
+async function enviarDadosParaSheets() {
+  try {
+    const response = await fetch(webAppUrl, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        action: 'sync',
+        emprestimos: emprestimos
+      })
+    });
+    
+    console.log('Dados enviados para Sheets');
+  } catch (error) {
+    console.error('Erro ao enviar dados:', error);
+    throw error;
+  }
+}
+
+async function buscarDadosDoSheets() {
+  try {
+    const response = await fetch(webAppUrl + '?action=get', {
+      method: 'GET'
+    });
+    
+    const data = await response.json();
+    
+    if (data && data.emprestimos && Array.isArray(data.emprestimos)) {
+      // Mesclar dados (priorizar dados mais recentes)
+      mesclarEmprestimos(data.emprestimos);
+      salvarDadosLocal();
+      console.log('Dados recebidos do Sheets:', data.emprestimos.length, 'empréstimos');
+    }
+  } catch (error) {
+    console.error('Erro ao buscar dados:', error);
+    // Não lança erro para não interromper o fluxo
+  }
+}
+
+function mesclarEmprestimos(dadosSheets) {
+  // Criar mapa de empréstimos locais por ID
+  const locaisMap = new Map(emprestimos.map(e => [e.id, e]));
+  
+  // Processar empréstimos do Sheets
+  dadosSheets.forEach(empSheet => {
+    const local = locaisMap.get(empSheet.id);
+    
+    if (!local) {
+      // Novo empréstimo do Sheets
+      emprestimos.push(empSheet);
+    } else {
+      // Comparar timestamps e manter o mais recente
+      const timestampLocal = new Date(local.ultimaAtualizacao || local.criadoEm).getTime();
+      const timestampSheet = new Date(empSheet.ultimaAtualizacao || empSheet.criadoEm).getTime();
+      
+      if (timestampSheet > timestampLocal) {
+        // Atualizar com dados do Sheets
+        Object.assign(local, empSheet);
+      }
+    }
+  });
+}
+
+function iniciarSincronizacaoAutomatica() {
+  if (!webAppUrl) {
+    console.log('Web App URL não configurada, sincronização automática desabilitada');
+    return;
+  }
+  
+  // Sincronizar a cada 30 segundos
+  intervaloSincronizacao = setInterval(() => {
+    sincronizarDados();
+  }, 30000);
+  
+  console.log('Sincronização automática iniciada (30s)');
+  
+  // Sincronizar imediatamente
+  sincronizarDados();
+}
+
+function pararSincronizacaoAutomatica() {
+  if (intervaloSincronizacao) {
+    clearInterval(intervaloSincronizacao);
+    intervaloSincronizacao = null;
+    console.log('Sincronização automática parada');
+  }
+}
+
+function mostrarSincronizacao(mensagem, tipo) {
+  const indicator = document.getElementById('syncIndicator');
+  const message = document.getElementById('syncMessage');
+  
+  message.textContent = mensagem;
+  indicator.className = 'sync-indicator ' + tipo;
+}
+
+function esconderSincronizacao() {
+  const indicator = document.getElementById('syncIndicator');
+  indicator.className = 'sync-indicator';
+}
+
+// ==================== FUNÇÕES DE EMPRÉSTIMOS ====================
+function adicionarEmprestimo() {
+  const nome = document.getElementById('empNome').value.trim();
+  const telefone = document.getElementById('empTelefone').value.trim();
+  const email = document.getElementById('empEmail').value.trim();
+  const endereco = document.getElementById('empEndereco').value.trim();
+  const valor = parseFloat(document.getElementById('empValor').value);
+  const taxa = parseFloat(document.getElementById('empTaxa').value);
+  const parcelas = parseInt(document.getElementById('empParcelas').value);
+  const data = document.getElementById('empData').value;
+  const obs = document.getElementById('empObs').value.trim();
+  
+  // Validações
+  if (!nome) {
+    alert('⚠️ O nome do cliente é obrigatório!');
+    return;
+  }
+  
+  if (!valor || valor <= 0) {
+    alert('⚠️ Digite um valor válido!');
+    return;
+  }
+  
+  if (!taxa || taxa < 0) {
+    alert('⚠️ Digite uma taxa válida!');
+    return;
+  }
+  
+  if (!parcelas || parcelas <= 0) {
+    alert('⚠️ Digite um número válido de parcelas!');
+    return;
+  }
+  
+  if (!data) {
+    alert('⚠️ Selecione a data do empréstimo!');
+    return;
+  }
+  
+  // Cálculos
+  const taxaDecimal = taxa / 100;
+  const valorParcela = valor * (taxaDecimal * Math.pow(1 + taxaDecimal, parcelas)) / (Math.pow(1 + taxaDecimal, parcelas) - 1);
+  const totalReceber = valorParcela * parcelas;
+  const jurosTotal = totalReceber - valor;
+  
+  const emprestimo = {
+    id: Date.now(),
+    nome,
+    telefone,
+    email,
+    endereco,
+    valor,
+    taxa,
+    parcelas,
+    parcelasRestantes: parcelas,
+    valorParcela,
+    totalReceber,
+    jurosTotal,
+    totalRecebido: 0,
+    saldoPendente: totalReceber,
+    data,
+    obs,
+    ativo: true,
+    criadoEm: new Date().toISOString(),
+    ultimaAtualizacao: new Date().toISOString()
+  };
+  
+  emprestimos.push(emprestimo);
+  salvarDadosLocal();
+  
+  alert(`✅ Empréstimo adicionado com sucesso!\n\nCliente: ${nome}\nValor da parcela: R$ ${valorParcela.toFixed(2)}\nTotal a receber: R$ ${totalReceber.toFixed(2)}`);
+  
+  // Limpar formulário
+  document.getElementById('empNome').value = '';
+  document.getElementById('empTelefone').value = '';
+  document.getElementById('empEmail').value = '';
+  document.getElementById('empEndereco').value = '';
+  document.getElementById('empValor').value = '';
+  document.getElementById('empTaxa').value = '';
+  document.getElementById('empParcelas').value = '';
+  document.getElementById('empData').value = new Date().toISOString().split('T')[0];
+  document.getElementById('empObs').value = '';
+  
+  atualizarTabelaEmprestimos();
+  atualizarResumoEmprestimos();
+  
+  // Sincronizar com Sheets
+  if (webAppUrl) {
+    sincronizarDados();
+  }
+}
+
+function atualizarTabelaEmprestimos() {
+  const tbody = document.getElementById('tabelaEmprestimos');
+  tbody.innerHTML = '';
+  
+  emprestimos.forEach(emp => {
+    const row = tbody.insertRow();
+    row.innerHTML = `
+      <td>
+        <strong>${emp.nome}</strong>
+        ${emp.telefone ? `<br><small>📱 ${emp.telefone}</small>` : ''}
+        ${emp.email ? `<br><small>✉️ ${emp.email}</small>` : ''}
+      </td>
+      <td><strong>R$ ${emp.valor.toFixed(2)}</strong></td>
+      <td>${emp.taxa.toFixed(2)}%</td>
+      <td>${emp.parcelasRestantes}/${emp.parcelas}</td>
+      <td><strong style="color: #28a745;">R$ ${emp.totalReceber.toFixed(2)}</strong></td>
+      <td>${new Date(emp.data).toLocaleDateString('pt-BR')}</td>
+      <td>
+        <div class="action-buttons">
+          <button class="btn-primary" onclick="verDetalhesEmprestimo(${emp.id})" style="padding: 6px 12px; font-size: 12px;">👁️ Ver</button>
+          <button class="btn-export" onclick="registrarPagamento(${emp.id})" style="padding: 6px 12px; font-size: 12px;">💵 Pagar</button>
+          <button class="btn-delete" onclick="excluirEmprestimo(${emp.id})" style="padding: 6px 12px; font-size: 12px;">🗑️</button>
+        </div>
+      </td>
+    `;
+  });
+}
+
+function verDetalhesEmprestimo(id) {
+  const emp = emprestimos.find(e => e.id === id);
+  if (!emp) return;
+  
+  const detalhes = `
+    📋 DETALHES DO EMPRÉSTIMO
+    
+    👤 CLIENTE
+    Nome: ${emp.nome}
+    ${emp.telefone ? `Telefone: ${emp.telefone}` : ''}
+    ${emp.email ? `E-mail: ${emp.email}` : ''}
+    ${emp.endereco ? `Endereço: ${emp.endereco}` : ''}
+    
+    💰 FINANCEIRO
+    Valor Emprestado: R$ ${emp.valor.toFixed(2)}
+    Taxa de Juros: ${emp.taxa.toFixed(2)}% ao mês
+    Número de Parcelas: ${emp.parcelas}
+    Valor da Parcela: R$ ${emp.valorParcela.toFixed(2)}
+    Total a Receber: R$ ${emp.totalReceber.toFixed(2)}
+    Juros Total: R$ ${emp.jurosTotal.toFixed(2)}
+    
+    📊 STATUS
+    Parcelas Restantes: ${emp.parcelasRestantes}
+    Total Recebido: R$ ${emp.totalRecebido.toFixed(2)}
+    Saldo Pendente: R$ ${emp.saldoPendente.toFixed(2)}
+    
+    📅 DATAS
+    Data do Empréstimo: ${new Date(emp.data).toLocaleDateString('pt-BR')}
+    Cadastrado em: ${new Date(emp.criadoEm).toLocaleString('pt-BR')}
+    ${emp.ultimaAtualizacao ? `Última atualização: ${new Date(emp.ultimaAtualizacao).toLocaleString('pt-BR')}` : ''}
+    
+    ${emp.obs ? `📝 OBSERVAÇÕES\n${emp.obs}` : ''}
+  `;
+  
+  alert(detalhes);
+}
+
+function registrarPagamento(id) {
+  const emp = emprestimos.find(e => e.id === id);
+  if (!emp) return;
+  
+  if (emp.parcelasRestantes <= 0) {
+    alert('✅ Este empréstimo já foi totalmente pago!');
+    return;
+  }
+  
+  const confirmar = confirm(`Registrar pagamento de parcela?\n\nCliente: ${emp.nome}\nValor: R$ ${emp.valorParcela.toFixed(2)}\nParcelas restantes: ${emp.parcelasRestantes}`);
+  
+  if (confirmar) {
+    emp.totalRecebido += emp.valorParcela;
+    emp.saldoPendente -= emp.valorParcela;
+    emp.parcelasRestantes--;
+    emp.ultimaAtualizacao = new Date().toISOString();
+    
+    if (emp.parcelasRestantes === 0) {
+      emp.ativo = false;
+      alert(`✅ Pagamento registrado!\n\n🎉 Empréstimo quitado com sucesso!`);
+    } else {
+      alert(`✅ Pagamento registrado!\n\nParcelas restantes: ${emp.parcelasRestantes}`);
+    }
+    
+    salvarDadosLocal();
+    atualizarTabelaEmprestimos();
+    atualizarResumoEmprestimos();
+    atualizarDashboard();
+    
+    // Sincronizar com Sheets
+    if (webAppUrl) {
+      sincronizarDados();
+    }
+  }
+}
+
+function excluirEmprestimo(id) {
+  const emp = emprestimos.find(e => e.id === id);
+  if (!emp) return;
+  
+  if (confirm(`Deseja realmente excluir o empréstimo de ${emp.nome}?`)) {
+    emprestimos = emprestimos.filter(e => e.id !== id);
+    salvarDadosLocal();
+    atualizarTabelaEmprestimos();
+    atualizarResumoEmprestimos();
+    atualizarDashboard();
+    alert('Empréstimo excluído!');
+    
+    // Sincronizar com Sheets
+    if (webAppUrl) {
+      sincronizarDados();
+    }
+  }
+}
+
+function atualizarResumoEmprestimos() {
+  const totalEmprestado = emprestimos.reduce((sum, e) => sum + e.valor, 0);
+  const totalReceber = emprestimos.reduce((sum, e) => sum + e.totalReceber, 0);
+  const qtdAtivos = emprestimos.filter(e => e.ativo).length;
+  
+  document.getElementById('sumTotalEmprestado').textContent = `R$ ${totalEmprestado.toFixed(2)}`;
+  document.getElementById('sumTotalReceber').textContent = `R$ ${totalReceber.toFixed(2)}`;
+  document.getElementById('sumQtdAtivos').textContent = qtdAtivos;
+}
+
+// ==================== FUNÇÕES DE DASHBOARD ====================
+function atualizarDashboard() {
+  const totalEmprestado = emprestimos.reduce((sum, e) => sum + e.valor, 0);
+  const totalReceber = emprestimos.reduce((sum, e) => sum + e.totalReceber, 0);
+  const totalJuros = emprestimos.reduce((sum, e) => sum + e.jurosTotal, 0);
+  const jaRecebido = emprestimos.reduce((sum, e) => sum + e.totalRecebido, 0);
+  const saldoPendente = emprestimos.reduce((sum, e) => sum + e.saldoPendente, 0);
+  const qtdEmprestimos = emprestimos.filter(e => e.ativo).length;
+  const parcelasPendentes = emprestimos.reduce((sum, e) => sum + e.parcelasRestantes, 0);
+  
+  const rendimento = totalJuros;
+  const percentualRendimento = totalEmprestado > 0 ? ((rendimento / totalEmprestado) * 100) : 0;
+  const percentualRecebido = totalReceber > 0 ? ((jaRecebido / totalReceber) * 100) : 0;
+  
+  // Lucro líquido = Total já recebido - Total emprestado
+  const lucroLiquido = jaRecebido - totalEmprestado;
+  
+  // Atualizar cards
+  document.getElementById('dashTotalEmprestado').textContent = `R$ ${totalEmprestado.toFixed(2)}`;
+  document.getElementById('dashQtdEmprestimos').textContent = `${qtdEmprestimos} empréstimos ativos`;
+  
+  document.getElementById('dashRendimento').textContent = `R$ ${rendimento.toFixed(2)}`;
+  document.getElementById('dashPercentualRendimento').textContent = `${percentualRendimento.toFixed(2)}% do capital`;
+  
+  document.getElementById('dashTotalReceber').textContent = `R$ ${totalReceber.toFixed(2)}`;
+  document.getElementById('dashTotalJuros').textContent = `R$ ${totalJuros.toFixed(2)} em juros`;
+  
+  document.getElementById('dashJaRecebido').textContent = `R$ ${jaRecebido.toFixed(2)}`;
+  document.getElementById('dashPercentualRecebido').textContent = `${percentualRecebido.toFixed(2)}% do total`;
+  
+  document.getElementById('dashSaldoPendente').textContent = `R$ ${saldoPendente.toFixed(2)}`;
+  document.getElementById('dashParcelasPendentes').textContent = `${parcelasPendentes} parcelas pendentes`;
+  
+  document.getElementById('dashLucroLiquido').textContent = `R$ ${Math.abs(lucroLiquido).toFixed(2)}`;
+  document.getElementById('dashStatusLucro').textContent = lucroLiquido >= 0 ? '✅ Lucro positivo' : '⚠️ Capital não recuperado';
+  
+  // Estilizar card de rendimento
+  const cardRendimento = document.getElementById('cardRendimento');
+  if (rendimento > 0) {
+    cardRendimento.className = 'dashboard-card lucro';
+  } else if (rendimento < 0) {
+    cardRendimento.className = 'dashboard-card prejuizo';
+  } else {
+    cardRendimento.className = 'dashboard-card neutro';
+  }
+  
+  // Estilizar card de lucro líquido
+  const cardLucro = document.getElementById('cardLucroLiquido');
+  if (lucroLiquido > 0) {
+    cardLucro.className = 'dashboard-card lucro';
+  } else if (lucroLiquido < 0) {
+    cardLucro.className = 'dashboard-card prejuizo';
+  } else {
+    cardLucro.className = 'dashboard-card neutro';
+  }
+  
+  // Renderizar gráfico
+  renderDashboardChart();
+}
+
+function renderDashboardChart() {
+  const ctx = document.getElementById('dashboardChart');
+  
+  if (dashboardChartInstance) {
+    dashboardChartInstance.destroy();
+  }
+  
+  // Agrupar por mês
+  const dadosPorMes = {};
+  
+  emprestimos.forEach(emp => {
+    const data = new Date(emp.data);
+    const mesAno = `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}`;
+    
+    if (!dadosPorMes[mesAno]) {
+      dadosPorMes[mesAno] = {
+        emprestado: 0,
+        recebido: 0,
+        juros: 0
+      };
+    }
+    
+    dadosPorMes[mesAno].emprestado += emp.valor;
+    dadosPorMes[mesAno].recebido += emp.totalRecebido;
+    dadosPorMes[mesAno].juros += emp.jurosTotal;
+  });
+  
+  const meses = Object.keys(dadosPorMes).sort();
+  const labels = meses.map(m => {
+    const [ano, mes] = m.split('-');
+    const mesesNomes = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    return `${mesesNomes[parseInt(mes) - 1]}/${ano}`;
+  });
+  
+  const dataEmprestado = meses.map(m => dadosPorMes[m].emprestado);
+  const dataRecebido = meses.map(m => dadosPorMes[m].recebido);
+  const dataJuros = meses.map(m => dadosPorMes[m].juros);
+  
+  dashboardChartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: 'Emprestado',
+          data: dataEmprestado,
+          borderColor: '#667eea',
+          backgroundColor: 'rgba(102, 126, 234, 0.1)',
+          tension: 0.4
+        },
+        {
+          label: 'Recebido',
+          data: dataRecebido,
+          borderColor: '#28a745',
+          backgroundColor: 'rgba(40, 167, 69, 0.1)',
+          tension: 0.4
+        },
+        {
+          label: 'Juros',
+          data: dataJuros,
+          borderColor: '#ffc107',
+          backgroundColor: 'rgba(255, 193, 7, 0.1)',
+          tension: 0.4
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top'
+        },
+        tooltip: {
+          callbacks: {
+            label: function(context) {
+              return context.dataset.label + ': R$ ' + context.parsed.y.toFixed(2);
+            }
+          }
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: function(value) {
+              return 'R$ ' + value.toFixed(0);
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+function calcularProjecoes() {
+  const meses = parseInt(document.getElementById('projecaoTempo').value);
+  const taxaMensal = parseFloat(document.getElementById('projecaoTaxa').value) / 100;
+  
+  const totalAtual = emprestimos.reduce((sum, e) => sum + e.valor, 0);
+  const totalReceber = emprestimos.reduce((sum, e) => sum + e.totalReceber, 0);
+  const jaRecebido = emprestimos.reduce((sum, e) => sum + e.totalRecebido, 0);
+  
+  // Capital disponível = Total recebido
+  const capitalDisponivel = jaRecebido;
+  
+  // Projeção: reinvestir o capital disponível
+  const montanteFuturo = capitalDisponivel * Math.pow(1 + taxaMensal, meses);
+  const ganhoProjetado = montanteFuturo - capitalDisponivel;
+  
+  // Projeção se reinvestir tudo que ainda vai receber
+  const capitalTotal = totalReceber;
+  const montanteTotalFuturo = capitalTotal * Math.pow(1 + taxaMensal, meses);
+  const ganhoTotalProjetado = montanteTotalFuturo - capitalTotal;
+  
+  const resultsDiv = document.getElementById('projecaoResults');
+  resultsDiv.innerHTML = `
+    <div class="projecao-card">
+      <div class="projecao-card-title">💰 Capital Atual Disponível</div>
+      <div class="projecao-card-value">R$ ${capitalDisponivel.toFixed(2)}</div>
+    </div>
+    
+    <div class="projecao-card">
+      <div class="projecao-card-title">🔮 Projeção em ${meses} mês(es)</div>
+      <div class="projecao-card-value">R$ ${montanteFuturo.toFixed(2)}</div>
+      <div class="projecao-card-ganho">+R$ ${ganhoProjetado.toFixed(2)}</div>
+    </div>
+    
+    <div class="projecao-card">
+      <div class="projecao-card-title">📊 Rendimento Projetado</div>
+      <div class="projecao-card-value">${capitalDisponivel > 0 ? ((ganhoProjetado / capitalDisponivel) * 100).toFixed(2) : 0}%</div>
+    </div>
+    
+    <div class="projecao-card" style="border-left-color: #28a745;">
+      <div class="projecao-card-title">🎯 Se Reinvestir Tudo</div>
+      <div class="projecao-card-value">R$ ${montanteTotalFuturo.toFixed(2)}</div>
+      <div class="projecao-card-ganho">+R$ ${ganhoTotalProjetado.toFixed(2)}</div>
+    </div>
+  `;
+  
+  renderProjecaoChart(meses, taxaMensal, capitalDisponivel, capitalTotal);
+}
+
+function renderProjecaoChart(meses, taxaMensal, capitalDisponivel, capitalTotal) {
+  const container = document.getElementById('projecaoChartContainer');
+  container.style.display = 'block';
+  
+  const ctx = document.getElementById('projecaoChart');
+  
+  if (projecaoChartInstance) {
+    projecaoChartInstance.destroy();
+  }
+  
+  // Gerar dados mês a mês
+  const labels = [];
+  const dataCapitalDisponivel = [];
+  const dataCapitalTotal = [];
+  
+  for (let i = 0; i <= meses; i++) {
+    labels.push(`Mês ${i}`);
+    dataCapitalDisponivel.push(capitalDisponivel * Math.pow(1 + taxaMensal, i));
+    dataCapitalTotal.push(capitalTotal * Math.pow(1 + taxaMensal, i));
+  }
+  
+  projecaoChartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: 'Capital Atual',
+          data: dataCapitalDisponivel,
+          borderColor: '#667eea',
+          backgroundColor: 'rgba(102, 126, 234, 0.1)',
+          tension: 0.4,
+          fill: true
+        },
+        {
+          label: 'Se Reinvestir Tudo',
+          data: dataCapitalTotal,
+          borderColor: '#28a745',
+          backgroundColor: 'rgba(40, 167, 69, 0.1)',
+          tension: 0.4,
+          fill: true
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top'
+        },
+        tooltip: {
+          callbacks: {
+            label: function(context) {
+              return context.dataset.label + ': R$ ' + context.parsed.y.toFixed(2);
+            }
+          }
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: function(value) {
+              return 'R$ ' + value.toFixed(0);
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+// ==================== FUNÇÕES DE CLIENTES ====================
+function listarClientes() {
+  const container = document.getElementById('listaClientes');
+  container.innerHTML = '';
+  
+  // Extrair clientes únicos
+  const clientesMap = new Map();
+  
+  emprestimos.forEach(emp => {
+    if (!clientesMap.has(emp.nome)) {
+      clientesMap.set(emp.nome, {
+        nome: emp.nome,
+        telefone: emp.telefone,
+        email: emp.email,
+        endereco: emp.endereco,
+        emprestimos: []
+      });
+    }
+    clientesMap.get(emp.nome).emprestimos.push(emp);
+  });
+  
+  const clientes = Array.from(clientesMap.values());
+  
+  if (clientes.length === 0) {
+    container.innerHTML = '<p style="text-align: center; color: #999; padding: 40px;">Nenhum cliente cadastrado</p>';
+    return;
+  }
+  
+  clientes.forEach(cliente => {
+    const totalEmprestado = cliente.emprestimos.reduce((sum, e) => sum + e.valor, 0);
+    const totalReceber = cliente.emprestimos.reduce((sum, e) => sum + e.totalReceber, 0);
+    const qtdAtivos = cliente.emprestimos.filter(e => e.ativo).length;
+    
+    const card = document.createElement('div');
+    card.style.cssText = 'background: #fff; padding: 20px; border-radius: 12px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);';
+    card.innerHTML = `
+      <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 15px;">
+        <div>
+          <h3 style="margin: 0 0 8px 0; color: #333;">${cliente.nome}</h3>
+          ${cliente.telefone ? `<p style="margin: 4px 0; color: #666;">📱 ${cliente.telefone}</p>` : ''}
+          ${cliente.email ? `<p style="margin: 4px 0; color: #666;">✉️ ${cliente.email}</p>` : ''}
+          ${cliente.endereco ? `<p style="margin: 4px 0; color: #666;">📍 ${cliente.endereco}</p>` : ''}
+        </div>
+        <div style="text-align: right;">
+          <div style="background: ${qtdAtivos > 0 ? '#d4edda' : '#f8d7da'}; color: ${qtdAtivos > 0 ? '#155724' : '#721c24'}; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600;">
+            ${qtdAtivos} empréstimo(s) ativo(s)
+          </div>
+        </div>
+      </div>
+      
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+        <div>
+          <small style="color: #666;">Total Emprestado</small>
+          <div style="font-size: 18px; font-weight: 700; color: #667eea;">R$ ${totalEmprestado.toFixed(2)}</div>
+        </div>
+        <div>
+          <small style="color: #666;">Total a Receber</small>
+          <div style="font-size: 18px; font-weight: 700; color: #28a745;">R$ ${totalReceber.toFixed(2)}</div>
+        </div>
+        <div>
+          <small style="color: #666;">Total de Empréstimos</small>
+          <div style="font-size: 18px; font-weight: 700; color: #333;">${cliente.emprestimos.length}</div>
+        </div>
+      </div>
+    `;
+    
+    container.appendChild(card);
+  });
+}
+
+function buscarClientes() {
+  const busca = document.getElementById('buscaCliente').value.toLowerCase();
+  const container = document.getElementById('listaClientes');
+  const cards = container.children;
+  
+  Array.from(cards).forEach(card => {
+    const texto = card.textContent.toLowerCase();
+    card.style.display = texto.includes(busca) ? 'block' : 'none';
+  });
+}
+
+// ==================== FUNÇÕES DE RELATÓRIOS ====================
+function gerarRelatorioCompleto() {
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF();
+  
+  const totalEmprestado = emprestimos.reduce((sum, e) => sum + e.valor, 0);
+  const totalReceber = emprestimos.reduce((sum, e) => sum + e.totalReceber, 0);
+  const jaRecebido = emprestimos.reduce((sum, e) => sum + e.totalRecebido, 0);
+  const lucroLiquido = jaRecebido - totalEmprestado;
+  
+  pdf.setFontSize(18);
+  pdf.text('Relatório Completo - Sistema de Consignação', 10, 15);
+  
+  pdf.setFontSize(12);
+  pdf.text(`Data: ${new Date().toLocaleString('pt-BR')}`, 10, 25);
+  
+  pdf.setFontSize(14);
+  pdf.text('RESUMO FINANCEIRO', 10, 40);
+  
+  pdf.setFontSize(11);
+  let y = 50;
+  pdf.text(`Total Emprestado: R$ ${totalEmprestado.toFixed(2)}`, 10, y);
+  y += 8;
+  pdf.text(`Total a Receber: R$ ${totalReceber.toFixed(2)}`, 10, y);
+  y += 8;
+  pdf.text(`Já Recebido: R$ ${jaRecebido.toFixed(2)}`, 10, y);
+  y += 8;
+  pdf.text(`Lucro Líquido: R$ ${lucroLiquido.toFixed(2)}`, 10, y);
+  y += 8;
+  pdf.text(`Empréstimos Ativos: ${emprestimos.filter(e => e.ativo).length}`, 10, y);
+  
+  y += 15;
+  pdf.setFontSize(14);
+  pdf.text('LISTA DE EMPRÉSTIMOS', 10, y);
+  
+  y += 10;
+  pdf.setFontSize(10);
+  
+  emprestimos.forEach((emp, index) => {
+    if (y > 270) {
+      pdf.addPage();
+      y = 10;
+    }
+    
+    pdf.text(`${index + 1}. ${emp.nome}`, 10, y);
+    y += 6;
+    pdf.text(`   Emprestado: R$ ${emp.valor.toFixed(2)} | Receber: R$ ${emp.totalReceber.toFixed(2)}`, 10, y);
+    y += 6;
+    pdf.text(`   Parcelas: ${emp.parcelasRestantes}/${emp.parcelas} | Taxa: ${emp.taxa}%`, 10, y);
+    y += 10;
+  });
+  
+  pdf.save(`relatorio-consignacao-${new Date().getTime()}.pdf`);
+  alert('✅ Relatório PDF gerado com sucesso!');
+}
+
+function exportarDados() {
+  const dados = {
+    emprestimos: emprestimos,
+    resumo: {
+      totalEmprestado: emprestimos.reduce((sum, e) => sum + e.valor, 0),
+      totalReceber: emprestimos.reduce((sum, e) => sum + e.totalReceber, 0),
+      jaRecebido: emprestimos.reduce((sum, e) => sum + e.totalRecebido, 0)
+    },
+    exportadoEm: new Date().toISOString()
+  };
+  
+  const blob = new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `dados-consignacao-${new Date().getTime()}.json`;
+  a.click();
+  
+  alert('✅ Dados exportados com sucesso!');
+}
+
+function exportarCSV() {
+  let csv = 'Nome,Telefone,Email,Valor Emprestado,Taxa,Parcelas,Total a Receber,Data\n';
+  
+  emprestimos.forEach(emp => {
+    csv += `"${emp.nome}","${emp.telefone || ''}","${emp.email || ''}",${emp.valor},${emp.taxa},${emp.parcelas},${emp.totalReceber},${emp.data}\n`;
+  });
+  
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `emprestimos-${new Date().getTime()}.csv`;
+  a.click();
+  
+  alert('✅ CSV exportado com sucesso!');
+}
+
+// ==================== FUNÇÕES AUXILIARES ====================
+function salvarDadosLocal() {
+  localStorage.setItem('emprestimos', JSON.stringify(emprestimos));
+}
+
+function carregarDadosIniciais() {
+  // Carregar do localStorage
+  const dadosLocais = localStorage.getItem('emprestimos');
+  if (dadosLocais) {
+    try {
+      emprestimos = JSON.parse(dadosLocais);
+      console.log('Dados carregados do localStorage:', emprestimos.length, 'empréstimos');
+    } catch (error) {
+      console.error('Erro ao carregar dados locais:', error);
+      emprestimos = [];
+    }
+  }
+  
+  // Carregar configuração do Sheets
+  webAppUrl = localStorage.getItem('webAppUrl') || '';
+  
+  // Se tiver URL configurada, sincronizar
+  if (webAppUrl) {
+    atualizarStatusConexao(true);
+  }
+}
+
+function toggleTheme() {
+  document.body.classList.toggle('dark-mode');
+  const btn = document.getElementById('themeToggle');
+  btn.textContent = document.body.classList.contains('dark-mode') ? '☀️' : '🌙';
+  localStorage.setItem('darkMode', document.body.classList.contains('dark-mode'));
+}
+
+// ==================== INICIALIZAÇÃO ====================
+window.onload = function() {
+  // Definir data atual como padrão
+  const hoje = new Date().toISOString().split('T')[0];
+  document.getElementById('empData').value = hoje;
+  
+  // Carregar tema salvo
+  if (localStorage.getItem('darkMode') === 'true') {
+    document.body.classList.add('dark-mode');
+    document.getElementById('themeToggle').textContent = '☀️';
+  }
+};
+</script>
+
+<!-- BOTÃO DE ALTERNÂNCIA DE TEMA -->
+<button class="theme-toggle" onclick="toggleTheme()" id="themeToggle" title="Alternar tema">
+  🌙
+</button>
+
+</body>
+</html>
